@@ -168,9 +168,11 @@
 <script>
 (function () {
   // ===== 版本資訊：每次更新時，在最前面加一筆，程式只顯示最近三筆 =====
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
   const VERSION_DATE = '2026-12-21';
+  // 注意：每次更新都要改 VERSION，並在 CHANGELOG 最前面加一筆
   const CHANGELOG = [
+    { v: '1.2.1', d: '2026-12-21', s: '功能列與符號列固定不動，鍵盤跳出時不再被推走；檔名改為「月日-序號」（如 1221-1.txt）；分享時只附一個檔案' },
     { v: '1.2.0', d: '2026-12-21', s: '新增上方功能列（檔案、編輯、符號、說明）、完整常用符號表、最近更新紀錄' },
     { v: '1.1.0', d: '2026-12-21', s: '第一列自動變成大字粗體標題；【】放最前面；支援離線使用與自動更新' },
     { v: '1.0.0', d: '2026-12-21', s: '第一版：開啟與儲存 .txt、常用符號列、依第一列自動命名、字數統計' }
@@ -483,6 +485,19 @@
   // ===== 初始化 =====
   ensureLines();
   afterChange();
+
+  // 鍵盤跳出時，把整個畫面貼齊可見範圍，上方功能列不會被推走
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    const fit = function () {
+      document.body.style.top = vv.offsetTop + 'px';
+      document.body.style.height = vv.height + 'px';
+      window.scrollTo(0, 0);
+    };
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    fit();
+  }
 
   // 離線與自動更新（不跳提示）
   if ('serviceWorker' in navigator) {
