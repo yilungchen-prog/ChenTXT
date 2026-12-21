@@ -105,6 +105,38 @@
   .log-v { font-weight: 700; }
   .log-d { color: #888; font-size: 13px; margin-left: 6px; }
 
+  /* ---- 提詞器 ---- */
+  #teleMask {
+    position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column;
+    background: #000; padding-top: env(safe-area-inset-top);
+  }
+  #teleMask.show { display: flex; }
+  #teleMask { position: fixed; }
+  #teleVideo {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    opacity: .35; display: none; z-index: 0;
+  }
+  #teleVideo.on { display: block; }
+  #teleScroll { position: relative; z-index: 1; flex: 1 1 0; min-height: 0; overflow: hidden; padding: 0 22px; }
+  #teleText {
+    padding-top: 40vh; padding-bottom: 60vh; color: #fff; font-size: 36px;
+    font-weight: 700; line-height: 1.7; white-space: pre-wrap; word-wrap: break-word;
+    text-shadow: 0 1px 4px #000;
+  }
+  #teleBar {
+    position: relative; z-index: 1; flex: 0 0 auto; display: flex; flex-wrap: wrap;
+    align-items: center; justify-content: center; gap: 6px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    background: rgba(0,0,0,.7);
+  }
+  #teleBar button {
+    font-size: 15px; padding: 8px 10px; border-radius: 8px; border: 1px solid #777;
+    background: #222; color: #fff; white-space: nowrap;
+  }
+  #teleBar button:disabled { opacity: .5; }
+  #teleBar button.primary { background: #2d6cdf; border-color: #2d6cdf; }
+  #teleBar button.rec { background: #b3261e; border-color: #b3261e; }
+  #teleSpeedVal { color: #fff; min-width: 34px; text-align: center; font-size: 15px; }
+
   #toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
     background: rgba(0,0,0,.8); color: #fff; padding: 8px 14px;
@@ -140,6 +172,12 @@
       <button type="button" data-act="symbols">常用符號表…</button>
     </div>
   </div>
+  <div class="menu" data-menu="tool">
+    <button class="menu-btn" type="button">工具</button>
+    <div class="dropdown">
+      <button type="button" data-act="tele">提詞器…</button>
+    </div>
+  </div>
   <div class="menu" data-menu="help">
     <button class="menu-btn" type="button">說明</button>
     <div class="dropdown">
@@ -162,16 +200,34 @@
   </div>
 </div>
 
+<div id="teleMask">
+  <video id="teleVideo" autoplay muted playsinline></video>
+  <div id="teleScroll"><div id="teleText"></div></div>
+  <div id="teleBar">
+    <button id="teleClose" type="button">關閉</button>
+    <button id="telePlay" class="primary" type="button">開始</button>
+    <button id="teleReset" type="button">重設</button>
+    <button id="teleSlow" type="button">−</button>
+    <span id="teleSpeedVal">40</span>
+    <button id="teleFast" type="button">+</button>
+    <button id="teleSize" type="button">字 36</button>
+    <button id="teleRec" type="button">錄影：關</button>
+    <button id="teleStopRec" class="rec" type="button" style="display:none">停止錄影</button>
+    <button id="teleSaveRec" type="button" style="display:none">儲存錄影</button>
+  </div>
+</div>
+
 <input id="fileInput" type="file" accept=".txt,text/plain" hidden>
 <div id="toast"></div>
 
 <script>
 (function () {
   // ===== 版本資訊：每次更新時，在最前面加一筆，程式只顯示最近三筆 =====
-  const VERSION = '1.2.2';
+  const VERSION = '1.3.0';
   const VERSION_DATE = '2026-12-21';
   // 注意：每次更新都要改 VERSION，並在 CHANGELOG 最前面加一筆
   const CHANGELOG = [
+    { v: '1.3.0', d: '2026-12-21', s: '新增「工具→提詞器」：自動捲動、速度與字級調整；可同時錄影（相機不可用時改錄音）' },
     { v: '1.2.2', d: '2026-12-21', s: '每分鐘自動檢查新版；有新版時自動換新，正在輸入的文字會保留' },
     { v: '1.2.1', d: '2026-12-21', s: '功能列與符號列固定不動，鍵盤跳出時不再被推走；檔名改為「月日-序號」（如 1221-1.txt）；分享時只附一個檔案' },
     { v: '1.2.0', d: '2026-12-21', s: '新增上方功能列（檔案、編輯、符號、說明）、完整常用符號表、最近更新紀錄' },
@@ -325,7 +381,8 @@
     copy: function () { cmd('copy'); },
     selectAll: function () { cmd('selectAll'); },
     symbols: function () { openSheet('常用符號表', buildSymbolSheet()); },
-    version: function () { openSheet('版本資訊', buildVersionSheet()); }
+    version: function () { openSheet('版本資訊', buildVersionSheet()); },
+    tele: function () { openTele(); }
   };
 
   document.querySelectorAll('.dropdown button').forEach(function (b) {
@@ -483,6 +540,220 @@
     toast('已下載 ' + name);
   }
 
+  // ===== 提詞器（可錄影；相機不可用時改錄音）=====
+  const teleMask = document.getElementById('teleMask');
+  const teleVideo = document.getElementById('teleVideo');
+  const teleScroll = document.getElementById('teleScroll');
+  const teleText = document.getElementById('teleText');
+  const telePlay = document.getElementById('telePlay');
+  const teleRec = document.getElementById('teleRec');
+  const teleStopRec = document.getElementById('teleStopRec');
+  const teleSaveRec = document.getElementById('teleSaveRec');
+  const teleSpeedVal = document.getElementById('teleSpeedVal');
+  const teleSize = document.getElementById('teleSize');
+
+  const SIZES = [28, 36, 48];
+  let teleSpeed = 40, sizeIdx = 1, teleY = 0, teleRunning = false, teleLast = 0;
+  let recOn = false, recorder = null, recStream = null, recChunks = [], recMime = '', pendingRec = null;
+
+  function openTele() {
+    teleText.textContent = getText();
+    teleText.style.fontSize = SIZES[sizeIdx] + 'px';
+    teleY = 0;
+    teleScroll.scrollTop = 0;
+    teleSpeedVal.textContent = teleSpeed;
+    teleMask.classList.add('show');
+    updateRecUI();
+  }
+
+  function teleFrame(ts) {
+    if (!teleRunning) return;
+    if (!teleLast) teleLast = ts;
+    const dt = (ts - teleLast) / 1000;
+    teleLast = ts;
+    teleY += teleSpeed * dt;
+    teleScroll.scrollTop = teleY;
+    if (teleScroll.scrollTop + teleScroll.clientHeight >= teleScroll.scrollHeight - 2) {
+      teleStopScroll();
+      return;
+    }
+    requestAnimationFrame(teleFrame);
+  }
+
+  function teleStopScroll() { teleRunning = false; teleLast = 0; telePlay.textContent = '開始'; }
+
+  function teleStartScroll() {
+    if (teleRunning) return;
+    teleRunning = true;
+    teleLast = 0;
+    telePlay.textContent = '暫停';
+    requestAnimationFrame(teleFrame);
+  }
+
+  function pickMime(hasVideo) {
+    if (!window.MediaRecorder) return '';
+    const list = hasVideo
+      ? ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+      : ['audio/mp4', 'audio/webm'];
+    for (let i = 0; i < list.length; i++) {
+      if (MediaRecorder.isTypeSupported(list[i])) return list[i];
+    }
+    return '';
+  }
+
+  async function getMedia() {
+    try {
+      return await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
+    } catch (e) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (e2) {
+        return null;
+      }
+    }
+  }
+
+  function stopStream() {
+    if (recStream) {
+      recStream.getTracks().forEach(function (t) { t.stop(); });
+      recStream = null;
+    }
+  }
+
+  async function startRec() {
+    if (!recStream) recStream = await getMedia();
+    if (!recStream) {
+      toast('無法使用相機或麥克風');
+      recOn = false;
+      updateRecUI();
+      return;
+    }
+    const hasVideo = recStream.getVideoTracks().length > 0;
+    if (hasVideo) {
+      teleVideo.srcObject = recStream;
+      teleVideo.classList.add('on');
+      teleVideo.play().catch(function () {});
+    }
+    recMime = pickMime(hasVideo);
+    recChunks = [];
+    try {
+      recorder = recMime ? new MediaRecorder(recStream, { mimeType: recMime }) : new MediaRecorder(recStream);
+    } catch (e) {
+      recorder = null;
+      stopStream();
+      recOn = false;
+      toast('此手機無法錄製');
+      updateRecUI();
+      return;
+    }
+    recorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+    recorder.onstop = finishRec;
+    recorder.start(1000);
+    updateRecUI();
+  }
+
+  // 錄完後先保留，由使用者按「儲存錄影」再存（分享需要點擊才能彈出）
+  function finishRec() {
+    const type = recMime || (recChunks[0] && recChunks[0].type) || 'video/webm';
+    const blob = new Blob(recChunks, { type: type });
+    const ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+    const info = nextName();
+    const name = info.name.replace(/\.txt$/, '') + '-rec.' + ext;
+    pendingRec = { blob: blob, name: name, info: info };
+    recorder = null;
+    recChunks = [];
+    teleVideo.classList.remove('on');
+    teleVideo.srcObject = null;
+    stopStream();
+    updateRecUI();
+    toast('錄影完成，請按「儲存錄影」');
+  }
+
+  async function saveBlob(blob, name) {
+    const file = new File([blob], name, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        return true;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return false;
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    return true;
+  }
+
+  async function savePendingRec() {
+    if (!pendingRec) return;
+    const p = pendingRec;
+    const ok = await saveBlob(p.blob, p.name);
+    if (ok) {
+      markSaved(p.info);
+      pendingRec = null;
+      toast('已儲存 ' + p.name);
+      updateRecUI();
+    }
+  }
+
+  function updateRecUI() {
+    const recording = !!recorder;
+    teleRec.textContent = recOn ? '錄影：開' : '錄影：關';
+    teleRec.disabled = recording;
+    teleStopRec.style.display = recording ? '' : 'none';
+    teleSaveRec.style.display = (!recording && pendingRec) ? '' : 'none';
+  }
+
+  function teleClose() {
+    teleStopScroll();
+    if (recorder) recorder.stop();
+    teleMask.classList.remove('show');
+  }
+
+  document.getElementById('teleClose').addEventListener('click', teleClose);
+
+  telePlay.addEventListener('click', async function () {
+    if (teleRunning) { teleStopScroll(); return; }
+    if (recOn && !recorder) await startRec();
+    teleStartScroll();
+  });
+
+  document.getElementById('teleReset').addEventListener('click', function () {
+    teleStopScroll();
+    teleY = 0;
+    teleScroll.scrollTop = 0;
+  });
+
+  document.getElementById('teleSlow').addEventListener('click', function () {
+    teleSpeed = Math.max(10, teleSpeed - 10);
+    teleSpeedVal.textContent = teleSpeed;
+  });
+
+  document.getElementById('teleFast').addEventListener('click', function () {
+    teleSpeed = Math.min(200, teleSpeed + 10);
+    teleSpeedVal.textContent = teleSpeed;
+  });
+
+  teleSize.addEventListener('click', function () {
+    sizeIdx = (sizeIdx + 1) % SIZES.length;
+    teleText.style.fontSize = SIZES[sizeIdx] + 'px';
+    teleSize.textContent = '字 ' + SIZES[sizeIdx];
+  });
+
+  teleRec.addEventListener('click', function () {
+    if (recorder) return;
+    recOn = !recOn;
+    updateRecUI();
+  });
+
+  teleStopRec.addEventListener('click', function () { if (recorder) recorder.stop(); });
+  teleSaveRec.addEventListener('click', savePendingRec);
+
   // ===== 初始化 =====
   ensureLines();
   afterChange();
@@ -523,6 +794,7 @@
 
   // 每分鐘檢查一次版本號；有新版就先保存正在輸入的文字，再重新載入
   async function checkNewVersion() {
+    if (recorder) return; // 錄影中不重新載入
     try {
       const res = await fetch('./index.html?t=' + Date.now(), { cache: 'no-store' });
       const html = await res.text();
