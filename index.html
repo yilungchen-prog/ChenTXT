@@ -117,7 +117,11 @@
     opacity: .35; display: none; z-index: 0;
   }
   #teleVideo.on { display: block; }
-  #teleScroll { position: relative; z-index: 1; flex: 1 1 0; min-height: 0; overflow: hidden; padding: 0 22px; }
+  #teleScroll {
+    position: relative; z-index: 1; flex: 1 1 0; min-height: 0; overflow-y: auto;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 0 22px; scrollbar-width: none;
+  }
+  #teleScroll::-webkit-scrollbar { display: none; }
   #teleText {
     padding-top: 40vh; padding-bottom: 60vh; color: #fff; font-size: 36px;
     font-weight: 700; line-height: 1.7; white-space: pre-wrap; word-wrap: break-word;
@@ -207,6 +211,8 @@
     <button id="teleClose" type="button">關閉</button>
     <button id="telePlay" class="primary" type="button">開始</button>
     <button id="teleReset" type="button">重設</button>
+    <button id="teleUp" type="button">↑頁</button>
+    <button id="teleDown" type="button">↓頁</button>
     <button id="teleSlow" type="button">−</button>
     <span id="teleSpeedVal">40</span>
     <button id="teleFast" type="button">+</button>
@@ -223,10 +229,11 @@
 <script>
 (function () {
   // ===== 版本資訊：每次更新時，在最前面加一筆，程式只顯示最近三筆 =====
-  const VERSION = '1.3.0';
+  const VERSION = '1.3.1';
   const VERSION_DATE = '2026-12-21';
   // 注意：每次更新都要改 VERSION，並在 CHANGELOG 最前面加一筆
   const CHANGELOG = [
+    { v: '1.3.1', d: '2026-12-21', s: '提詞器可用手指上下拖曳，或按「↑頁」「↓頁」翻頁，之後會接著自動捲動' },
     { v: '1.3.0', d: '2026-12-21', s: '新增「工具→提詞器」：自動捲動、速度與字級調整；可同時錄影（相機不可用時改錄音）' },
     { v: '1.2.2', d: '2026-12-21', s: '每分鐘自動檢查新版；有新版時自動換新，正在輸入的文字會保留' },
     { v: '1.2.1', d: '2026-12-21', s: '功能列與符號列固定不動，鍵盤跳出時不再被推走；檔名改為「月日-序號」（如 1221-1.txt）；分享時只附一個檔案' },
@@ -553,7 +560,7 @@
   const teleSize = document.getElementById('teleSize');
 
   const SIZES = [28, 36, 48];
-  let teleSpeed = 40, sizeIdx = 1, teleY = 0, teleRunning = false, teleLast = 0;
+  let teleSpeed = 40, sizeIdx = 1, teleY = 0, teleRunning = false, teleLast = 0, teleLastSet = 0;
   let recOn = false, recorder = null, recStream = null, recChunks = [], recMime = '', pendingRec = null;
 
   function openTele() {
@@ -571,8 +578,11 @@
     if (!teleLast) teleLast = ts;
     const dt = (ts - teleLast) / 1000;
     teleLast = ts;
+    // 使用者用手指拖曳或按翻頁過，就從新的位置接著自動捲動
+    if (Math.abs(teleScroll.scrollTop - teleLastSet) > 2) teleY = teleScroll.scrollTop;
     teleY += teleSpeed * dt;
     teleScroll.scrollTop = teleY;
+    teleLastSet = teleScroll.scrollTop;
     if (teleScroll.scrollTop + teleScroll.clientHeight >= teleScroll.scrollHeight - 2) {
       teleStopScroll();
       return;
@@ -750,6 +760,12 @@
     recOn = !recOn;
     updateRecUI();
   });
+
+  function teleJump(dir) {
+    teleScroll.scrollBy({ top: dir * teleScroll.clientHeight * 0.8, behavior: 'smooth' });
+  }
+  document.getElementById('teleUp').addEventListener('click', function () { teleJump(-1); });
+  document.getElementById('teleDown').addEventListener('click', function () { teleJump(1); });
 
   teleStopRec.addEventListener('click', function () { if (recorder) recorder.stop(); });
   teleSaveRec.addEventListener('click', savePendingRec);
