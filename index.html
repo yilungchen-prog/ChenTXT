@@ -231,10 +231,11 @@
 <script>
 (function () {
   // ===== 版本資訊：每次更新時，在最前面加一筆，程式只顯示最近三筆 =====
-  const VERSION = '1.3.3';
+  const VERSION = '1.3.4';
   const VERSION_DATE = '2026-12-21';
   // 注意：每次更新都要改 VERSION，並在 CHANGELOG 最前面加一筆
   const CHANGELOG = [
+    { v: '1.3.4', d: '2026-12-22', s: '提詞器記住上次的字級與錄製模式' },
     { v: '1.3.3', d: '2026-12-22', s: '提詞器速度每次增減 5，會記住上次設定（預設 25）；錄影模式預設改為錄音' },
     { v: '1.3.2', d: '2026-12-21', s: '提詞器錄影時可看到自己的畫面；錄影模式可切換為「純錄音」' },
     { v: '1.3.1', d: '2026-12-21', s: '提詞器可用手指上下拖曳，或按「↑頁」「↓頁」翻頁，之後會接著自動捲動' },
@@ -565,14 +566,21 @@
 
   const SIZES = [28, 36, 48];
   // 速度記住上次設定，沒有紀錄時預設 25
-  let teleSpeed = Number(localStorage.getItem('chentxt-tele-speed')) || 25, sizeIdx = 1, teleY = 0, teleRunning = false, teleLast = 0, teleLastSet = 0;
+  let teleSpeed = Number(localStorage.getItem('chentxt-tele-speed')) || 25, teleY = 0, teleRunning = false, teleLast = 0, teleLastSet = 0;
+  // 字級記住上次設定，預設 36
+  let sizeIdx = SIZES.indexOf(Number(localStorage.getItem('chentxt-tele-size')));
+  if (sizeIdx < 0) sizeIdx = 1;
   // recMode：0 不錄、1 錄影、2 純錄音
   let recMode = 2, recorder = null, recStream = null, recChunks = [], recMime = '', pendingRec = null;
+  // 錄影模式記住上次設定，預設錄音
+  const savedMode = Number(localStorage.getItem('chentxt-tele-mode'));
+  if ([0, 1, 2].indexOf(savedMode) >= 0) recMode = savedMode;
   const REC_LABELS = ['不錄', '錄影', '錄音'];
 
   function openTele() {
     teleText.textContent = getText();
     teleText.style.fontSize = SIZES[sizeIdx] + 'px';
+    teleSize.textContent = '字 ' + SIZES[sizeIdx];
     teleY = 0;
     teleScroll.scrollTop = 0;
     teleSpeedVal.textContent = teleSpeed;
@@ -791,6 +799,7 @@
   teleRec.addEventListener('click', function () {
     if (recorder) return;
     recMode = (recMode + 1) % REC_LABELS.length;
+    try { localStorage.setItem('chentxt-tele-mode', recMode); } catch (e) {}
     stopStream();
     if (recMode === 1) ensureStream();
     else teleMask.classList.remove('rec-mode'), teleVideo.classList.remove('on'), teleVideo.srcObject = null;
