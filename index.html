@@ -168,10 +168,11 @@
 <script>
 (function () {
   // ===== 版本資訊：每次更新時，在最前面加一筆，程式只顯示最近三筆 =====
-  const VERSION = '1.2.1';
+  const VERSION = '1.2.2';
   const VERSION_DATE = '2026-12-21';
   // 注意：每次更新都要改 VERSION，並在 CHANGELOG 最前面加一筆
   const CHANGELOG = [
+    { v: '1.2.2', d: '2026-12-21', s: '每分鐘自動檢查新版；有新版時自動換新，正在輸入的文字會保留' },
     { v: '1.2.1', d: '2026-12-21', s: '功能列與符號列固定不動，鍵盤跳出時不再被推走；檔名改為「月日-序號」（如 1221-1.txt）；分享時只附一個檔案' },
     { v: '1.2.0', d: '2026-12-21', s: '新增上方功能列（檔案、編輯、符號、說明）、完整常用符號表、最近更新紀錄' },
     { v: '1.1.0', d: '2026-12-21', s: '第一列自動變成大字粗體標題；【】放最前面；支援離線使用與自動更新' },
@@ -486,6 +487,13 @@
   ensureLines();
   afterChange();
 
+  // 自動換新後，把換新前的文字還原
+  const pendingDraft = sessionStorage.getItem('chentxt-reload');
+  if (pendingDraft !== null) {
+    sessionStorage.removeItem('chentxt-reload');
+    setText(pendingDraft);
+  }
+
   // 鍵盤跳出時，把整個畫面貼齊可見範圍，上方功能列不會被推走
   if (window.visualViewport) {
     const vv = window.visualViewport;
@@ -501,7 +509,10 @@
 
   // 離線與自動更新（不跳提示）
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(function () {});
+    navigator.serviceWorker.register('./sw.js').then(function (reg) {
+      // 每分鐘檢查一次 sw.js 是否有改動
+      setInterval(function () { reg.update().catch(function () {}); }, 60 * 1000);
+    }).catch(function () {});
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (reloaded) return;
@@ -509,6 +520,20 @@
       location.reload();
     });
   }
+
+  // 每分鐘檢查一次版本號；有新版就先保存正在輸入的文字，再重新載入
+  async function checkNewVersion() {
+    try {
+      const res = await fetch('./index.html?t=' + Date.now(), { cache: 'no-store' });
+      const html = await res.text();
+      const m = html.match(/const VERSION = '([^']+)'/);
+      if (m && m[1] !== VERSION) {
+        sessionStorage.setItem('chentxt-reload', getText());
+        location.reload();
+      }
+    } catch (e) {}
+  }
+  setInterval(checkNewVersion, 60 * 1000);
 })();
 </script>
 </body>
