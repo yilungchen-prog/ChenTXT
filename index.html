@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ChenTXT">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>ChenTXT</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    background: #fff; color: #222;
+  }
+  body { display: flex; flex-direction: column; height: 100dvh; padding-top: env(safe-area-inset-top); }
+
+  header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; border-bottom: 1px solid #ddd;
+  }
+  #title {
+    flex: 1; min-width: 0; font-size: 17px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #count { font-size: 14px; color: #666; white-space: nowrap; }
+  header button {
+    font-size: 15px; padding: 7px 12px; border: 1px solid #bbb;
+    border-radius: 8px; background: #f5f5f5; color: #222; white-space: nowrap;
+  }
+  header button:active { background: #e2e2e2; }
+
+  #symbols {
+    display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px;
+    border-bottom: 1px solid #ddd; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  #symbols::-webkit-scrollbar { display: none; }
+  #symbols button {
+    flex: 0 0 auto; min-width: 44px; height: 44px; padding: 0 8px;
+    font-size: 22px; font-weight: 700; border: 1px solid #ccc;
+    border-radius: 8px; background: #fafafa; color: #111;
+  }
+  #symbols button:active { background: #dcdcdc; }
+
+  #editor {
+    flex: 1; width: 100%; border: none; outline: none; resize: none;
+    padding: 12px; font-size: 18px; line-height: 1.7; color: #222;
+    font-family: inherit; background: #fff;
+  }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: rgba(0,0,0,.8); color: #fff; padding: 8px 14px;
+    border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s;
+    pointer-events: none; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div id="title">（無標題）</div>
+  <div id="count">字數 0</div>
+  <button id="openBtn" type="button">開啟</button>
+  <button id="saveBtn" type="button">儲存</button>
+</header>
+
+<div id="symbols"></div>
+
+<textarea id="editor" placeholder="開始輸入…" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+
+<input id="fileInput" type="file" accept=".txt,text/plain" hidden>
+<div id="toast"></div>
+
+<script>
+(function () {
+  const editor = document.getElementById('editor');
+  const titleEl = document.getElementById('title');
+  const countEl = document.getElementById('count');
+  const symbolsEl = document.getElementById('symbols');
+  const fileInput = document.getElementById('fileInput');
+  const toastEl = document.getElementById('toast');
+
+  const SYMBOLS = [
+    '「', '」', '『', '』', '《', '》', '〈', '〉',
+    '（', '）', '【', '】', '〔', '〕', '［', '］',
+    '｛', '｝', '—', '…', '～', '＊', '・', '※',
+    '，', '。', '！', '？', '；', '：', '、',
+    '“', '”', '‘', '’', '■', '●', '◆', '▲'
+  ];
+
+  // ---- symbol bar ----
+  SYMBOLS.forEach(function (s) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = s;
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); // keep keyboard open
+    b.addEventListener('click', function () { insertAtCursor(s); });
+    symbolsEl.appendChild(b);
+  });
+
+  function insertAtCursor(text) {
+    const start = editor.selectionStart, end = editor.selectionEnd;
+    editor.value = editor.value.slice(0, start) + text + editor.value.slice(end);
+    const pos = start + text.length;
+    editor.setSelectionRange(pos, pos);
+    editor.focus();
+    update();
+  }
+
+  // ---- title & count ----
+  function getTitle() {
+    const lines = editor.value.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i].trim();
+      if (t) return t;
+    }
+    return '';
+  }
+
+  function countChars(text) {
+    // 不含空白（含換行、全形空格）的字數
+    return [...text.replace(/\s/g, '')].length;
+  }
+
+  function update() {
+    const t = getTitle();
+    titleEl.textContent = t || '（無標題）';
+    countEl.textContent = '字數 ' + countChars(editor.value);
+  }
+
+  editor.addEventListener('input', update);
+
+  // ---- toast ----
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
+  }
+
+  // ---- open ----
+  document.getElementById('openBtn').addEventListener('click', function () {
+    fileInput.value = '';
+    fileInput.click();
+  });
+
+  fileInput.addEventListener('change', async function () {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      let text;
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+      } catch (e) {
+        // 非 UTF-8（例如 Big5）的舊檔案
+        text = new TextDecoder('big5').decode(buf);
+      }
+      if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); // 去掉 BOM
+      editor.value = text;
+      update();
+      editor.setSelectionRange(0, 0);
+      toast('已開啟');
+    } catch (err) {
+      toast('開啟失敗');
+    }
+  });
+
+  // ---- save ----
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function makeFileName() {
+    const d = new Date();
+    const datePart = pad(d.getMonth() + 1) + pad(d.getDate());
+    let t = getTitle().replace(/[\\\/:*?"<>|]/g, '').trim().slice(0, 30);
+    return datePart + '_' + (t || '未命名') + '.txt';
+  }
+
+  document.getElementById('saveBtn').addEventListener('click', saveFile);
+
+  async function saveFile() {
+    const text = editor.value;
+    const name = makeFileName();
+
+    // Android Chrome 等支援：直接用系統存檔視窗
+    if (window.showSaveFilePicker) {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: name,
+          types: [{ description: '文字檔', accept: { 'text/plain': ['.txt'] } }]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(text);
+        await writable.close();
+        toast('已儲存');
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+        // 其他錯誤就改用下面的方式
+      }
+    }
+
+    // iPhone 等：用分享選單，可選「儲存到檔案」
+    const file = new File([text], name, { type: 'text/plain' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: name });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+
+    // 最後備用：直接下載
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    toast('已下載');
+  }
+
+  update();
+
+  // ---- service worker not used; keep it a plain page ----
+})();
+</script>
+</body>
+</html>
