@@ -20,14 +20,10 @@
   body { display: flex; flex-direction: column; height: 100dvh; padding-top: env(safe-area-inset-top); }
 
   header {
-    display: flex; align-items: center; gap: 8px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 8px;
     padding: 8px 10px; border-bottom: 1px solid #ddd;
   }
-  #title {
-    flex: 1; min-width: 0; font-size: 17px; font-weight: 600;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  #count { font-size: 14px; color: #666; white-space: nowrap; }
+  #count { flex: 1; font-size: 14px; color: #666; white-space: nowrap; }
   header button {
     font-size: 15px; padding: 7px 12px; border: 1px solid #bbb;
     border-radius: 8px; background: #f5f5f5; color: #222; white-space: nowrap;
@@ -47,11 +43,22 @@
   }
   #symbols button:active { background: #dcdcdc; }
 
+  /* 編輯區：第一列自動變成標題 */
   #editor {
-    flex: 1; width: 100%; border: none; outline: none; resize: none;
+    flex: 1; width: 100%; overflow-y: auto; outline: none;
     padding: 12px; font-size: 18px; line-height: 1.7; color: #222;
-    font-family: inherit; background: #fff;
+    white-space: pre-wrap; word-wrap: break-word;
+    -webkit-user-modify: read-write-plaintext-only;
   }
+  #editor .title {
+    font-size: 28px; font-weight: 800; line-height: 1.4; margin-bottom: 8px;
+  }
+  #editor { position: relative; }
+  #editor.is-empty::before {
+    content: "開始輸入…"; color: #aaa; position: absolute; left: 12px; top: 12px; pointer-events: none;
+  }
+  .editor-wrap { position: relative; flex: 1; display: flex; min-height: 0; }
+  .editor-wrap > #editor { flex: 1; }
 
   #toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
@@ -65,7 +72,6 @@
 <body>
 
 <header>
-  <div id="title">（無標題）</div>
   <div id="count">字數 0</div>
   <button id="openBtn" type="button">開啟</button>
   <button id="saveBtn" type="button">儲存</button>
@@ -73,7 +79,9 @@
 
 <div id="symbols"></div>
 
-<textarea id="editor" placeholder="開始輸入…" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+<div class="editor-wrap">
+  <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="false" autocapitalize="off" autocorrect="off"></div>
+</div>
 
 <input id="fileInput" type="file" accept=".txt,text/plain" hidden>
 <div id="toast"></div>
@@ -81,61 +89,103 @@
 <script>
 (function () {
   const editor = document.getElementById('editor');
-  const titleEl = document.getElementById('title');
   const countEl = document.getElementById('count');
   const symbolsEl = document.getElementById('symbols');
   const fileInput = document.getElementById('fileInput');
   const toastEl = document.getElementById('toast');
 
+  // 【】放最前面
   const SYMBOLS = [
-    '「', '」', '『', '』', '《', '》', '〈', '〉',
-    '（', '）', '【', '】', '〔', '〕', '［', '］',
-    '｛', '｝', '—', '…', '～', '＊', '・', '※',
+    '【', '】', '「', '」', '『', '』', '《', '》', '〈', '〉',
+    '（', '）', '〔', '〕', '［', '］', '｛', '｝',
+    '—', '…', '～', '＊', '・', '※',
     '，', '。', '！', '？', '；', '：', '、',
     '“', '”', '‘', '’', '■', '●', '◆', '▲'
   ];
 
-  // ---- symbol bar ----
+  // ---- 符號列 ----
   SYMBOLS.forEach(function (s) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = s;
-    b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); // keep keyboard open
-    b.addEventListener('click', function () { insertAtCursor(s); });
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); // 不讓鍵盤收起
+    b.addEventListener('click', function () { insertText(s); });
     symbolsEl.appendChild(b);
   });
 
-  function insertAtCursor(text) {
-    const start = editor.selectionStart, end = editor.selectionEnd;
-    editor.value = editor.value.slice(0, start) + text + editor.value.slice(end);
-    const pos = start + text.length;
-    editor.setSelectionRange(pos, pos);
+  function insertText(text) {
     editor.focus();
-    update();
+    document.execCommand('insertText', false, text);
+    afterChange();
   }
 
-  // ---- title & count ----
-  function getTitle() {
-    const lines = editor.value.split('\n');
-    for (let i = 0; i < lines.length; i++) {
-      const t = lines[i].trim();
-      if (t) return t;
+  // ---- 結構：每一列都是 div，第一列加上 title 樣式 ----
+  function ensureLines() {
+    if (!editor.firstChild) {
+      editor.innerHTML = '<div><br></div>';
+    } else if (editor.firstChild.nodeType !== 1 || editor.firstChild.tagName !== 'DIV') {
+      // 游標所在的列還沒有 div 包住，讓瀏覽器幫忙包（會保留游標）
+      try {
+        editor.focus();
+        document.execCommand('formatBlock', false, 'div');
+      } catch (e) {}
+    }
+    const first = editor.firstElementChild;
+    editor.querySelectorAll('.title').forEach(function (el) { el.classList.remove('title'); });
+    if (first && first.tagName === 'DIV') first.classList.add('title');
+  }
+
+  function getText() {
+    // 每一列換行，保留空行
+    const lines = [];
+    Array.prototype.forEach.call(editor.children, function (div) {
+      lines.push(div.textContent.replace(/\u00A0/g, ' '));
+    });
+    if (!editor.children.length) return editor.textContent;
+    return lines.join('\n');
+  }
+
+  function firstLine() {
+    const t = getText().split('\n');
+    for (let i = 0; i < t.length; i++) {
+      if (t[i].trim()) return t[i].trim();
     }
     return '';
   }
 
   function countChars(text) {
-    // 不含空白（含換行、全形空格）的字數
     return [...text.replace(/\s/g, '')].length;
   }
 
-  function update() {
-    const t = getTitle();
-    titleEl.textContent = t || '（無標題）';
-    countEl.textContent = '字數 ' + countChars(editor.value);
+  function afterChange() {
+    ensureLines();
+    const text = getText();
+    countEl.textContent = '字數 ' + countChars(text);
+    editor.classList.toggle('is-empty', text.trim() === '');
   }
 
-  editor.addEventListener('input', update);
+  editor.addEventListener('input', afterChange);
+
+  // 貼上只留純文字
+  editor.addEventListener('paste', function (e) {
+    e.preventDefault();
+    const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+    document.execCommand('insertText', false, text);
+    afterChange();
+  });
+
+  // ---- 設定文字（開啟檔案用）----
+  function setText(text) {
+    editor.innerHTML = '';
+    const lines = text.split('\n');
+    lines.forEach(function (line) {
+      const div = document.createElement('div');
+      if (line === '') div.appendChild(document.createElement('br'));
+      else div.textContent = line.replace(/\r$/, '');
+      editor.appendChild(div);
+    });
+    afterChange();
+  }
 
   // ---- toast ----
   let toastTimer = null;
@@ -146,7 +196,7 @@
     toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
   }
 
-  // ---- open ----
+  // ---- 開啟 ----
   document.getElementById('openBtn').addEventListener('click', function () {
     fileInput.value = '';
     fileInput.click();
@@ -161,36 +211,33 @@
       try {
         text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
       } catch (e) {
-        // 非 UTF-8（例如 Big5）的舊檔案
-        text = new TextDecoder('big5').decode(buf);
+        text = new TextDecoder('big5').decode(buf); // 非 UTF-8（如 Big5）的舊檔
       }
-      if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); // 去掉 BOM
-      editor.value = text;
-      update();
-      editor.setSelectionRange(0, 0);
+      if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+      setText(text);
       toast('已開啟');
     } catch (err) {
       toast('開啟失敗');
     }
   });
 
-  // ---- save ----
+  // ---- 儲存 ----
   function pad(n) { return String(n).padStart(2, '0'); }
 
   function makeFileName() {
     const d = new Date();
     const datePart = pad(d.getMonth() + 1) + pad(d.getDate());
-    let t = getTitle().replace(/[\\\/:*?"<>|]/g, '').trim().slice(0, 30);
+    const t = firstLine().replace(/[\\\/:*?"<>|]/g, '').trim().slice(0, 30);
     return datePart + '_' + (t || '未命名') + '.txt';
   }
 
   document.getElementById('saveBtn').addEventListener('click', saveFile);
 
   async function saveFile() {
-    const text = editor.value;
+    const text = getText();
     const name = makeFileName();
 
-    // Android Chrome 等支援：直接用系統存檔視窗
+    // Android Chrome 等：直接用系統存檔視窗
     if (window.showSaveFilePicker) {
       try {
         const handle = await window.showSaveFilePicker({
@@ -204,11 +251,10 @@
         return;
       } catch (e) {
         if (e && e.name === 'AbortError') return;
-        // 其他錯誤就改用下面的方式
       }
     }
 
-    // iPhone 等：用分享選單，可選「儲存到檔案」
+    // iPhone 等：分享選單，可選「儲存到檔案」
     const file = new File([text], name, { type: 'text/plain' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
@@ -219,7 +265,7 @@
       }
     }
 
-    // 最後備用：直接下載
+    // 備用：直接下載
     const a = document.createElement('a');
     a.href = URL.createObjectURL(file);
     a.download = name;
@@ -230,9 +276,9 @@
     toast('已下載');
   }
 
-  update();
-
-  // ---- service worker not used; keep it a plain page ----
+  // 初始化
+  ensureLines();
+  afterChange();
 })();
 </script>
 </body>
