@@ -17,11 +17,14 @@
     font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
     background: #fff; color: #222;
   }
-  body { display: flex; flex-direction: column; height: 100dvh; padding-top: env(safe-area-inset-top); }
+  body {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    height: 100dvh; padding-top: env(safe-area-inset-top); overscroll-behavior: none;
+  }
 
   /* ---- 上方功能列 ---- */
   #menubar {
-    display: flex; align-items: center; gap: 2px;
+    flex: 0 0 auto; display: flex; align-items: center; gap: 2px;
     padding: 4px 6px; border-bottom: 1px solid #ddd; position: relative; z-index: 5;
   }
   .menu { position: relative; }
@@ -46,7 +49,7 @@
 
   /* ---- 快速符號列 ---- */
   #symbols {
-    display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px;
+    flex: 0 0 auto; display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px;
     border-bottom: 1px solid #ddd; -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
@@ -59,9 +62,11 @@
   #symbols button:active { background: #dcdcdc; }
 
   /* ---- 編輯區 ---- */
-  .editor-wrap { position: relative; flex: 1; display: flex; min-height: 0; }
+  /* 編輯區獨立捲動，上方功能列與符號列固定不動 */
+  .editor-wrap { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }
   #editor {
-    flex: 1; width: 100%; overflow-y: auto; outline: none; position: relative;
+    position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain; outline: none;
     padding: 12px; font-size: 18px; line-height: 1.7; color: #222;
     white-space: pre-wrap; word-wrap: break-word;
   }
