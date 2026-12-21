@@ -793,6 +793,7 @@
     sizeIdx = (sizeIdx + 1) % SIZES.length;
     teleText.style.fontSize = SIZES[sizeIdx] + 'px';
     teleSize.textContent = '字 ' + SIZES[sizeIdx];
+    try { localStorage.setItem('chentxt-tele-size', SIZES[sizeIdx]); } catch (e) {}
   });
 
   // 模式循環：不錄 → 錄影 → 純錄音 → 不錄
