@@ -421,16 +421,24 @@
   // ===== 儲存 =====
   function pad(n) { return String(n).padStart(2, '0'); }
 
-  function makeFileName() {
+  // 檔名格式：月日-序號.txt，例如 1221-1.txt；同一天每存一次序號加 1，不會覆蓋舊檔
+  function nextName() {
     const d = new Date();
-    const datePart = pad(d.getMonth() + 1) + pad(d.getDate());
-    const t = firstLine().replace(/[\\\/:*?"<>|]/g, '').trim().slice(0, 30);
-    return datePart + '_' + (t || '未命名') + '.txt';
+    const key = pad(d.getMonth() + 1) + pad(d.getDate());
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem('chentxt-seq') || '{}'); } catch (e) {}
+    const n = (saved.day === key ? saved.n : 0) + 1;
+    return { name: key + '-' + n + '.txt', key: key, n: n };
+  }
+
+  function markSaved(info) {
+    try { localStorage.setItem('chentxt-seq', JSON.stringify({ day: info.key, n: info.n })); } catch (e) {}
   }
 
   async function saveFile() {
     const text = getText();
-    const name = makeFileName();
+    const info = nextName();
+    const name = info.name;
 
     if (window.showSaveFilePicker) {
       try {
@@ -441,7 +449,8 @@
         const writable = await handle.createWritable();
         await writable.write(text);
         await writable.close();
-        toast('已儲存');
+        markSaved(info);
+        toast('已儲存 ' + name);
         return;
       } catch (e) {
         if (e && e.name === 'AbortError') return;
@@ -451,7 +460,9 @@
     const file = new File([text], name, { type: 'text/plain' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: name });
+        await navigator.share({ files: [file] });
+        markSaved(info);
+        toast('已儲存 ' + name);
         return;
       } catch (e) {
         if (e && e.name === 'AbortError') return;
@@ -465,7 +476,8 @@
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    toast('已下載');
+    markSaved(info);
+    toast('已下載 ' + name);
   }
 
   // ===== 初始化 =====
