@@ -19,17 +19,32 @@
   }
   body { display: flex; flex-direction: column; height: 100dvh; padding-top: env(safe-area-inset-top); }
 
-  header {
-    display: flex; align-items: center; justify-content: flex-end; gap: 8px;
-    padding: 8px 10px; border-bottom: 1px solid #ddd;
+  /* ---- 上方功能列 ---- */
+  #menubar {
+    display: flex; align-items: center; gap: 2px;
+    padding: 4px 6px; border-bottom: 1px solid #ddd; position: relative; z-index: 5;
   }
-  #count { flex: 1; font-size: 14px; color: #666; white-space: nowrap; }
-  header button {
-    font-size: 15px; padding: 7px 12px; border: 1px solid #bbb;
-    border-radius: 8px; background: #f5f5f5; color: #222; white-space: nowrap;
+  .menu { position: relative; }
+  .menu-btn {
+    font-size: 15px; padding: 7px 10px; border: none; border-radius: 6px;
+    background: none; color: #222;
   }
-  header button:active { background: #e2e2e2; }
+  .menu-btn:active, .menu.open .menu-btn { background: #e8e8e8; }
+  .dropdown {
+    display: none; position: absolute; top: 100%; left: 0; min-width: 150px;
+    flex-direction: column; background: #fff; border: 1px solid #ccc;
+    border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.15); overflow: hidden;
+  }
+  .menu.open .dropdown { display: flex; }
+  .dropdown button {
+    text-align: left; font-size: 15px; padding: 11px 14px; border: none;
+    background: #fff; color: #222; border-bottom: 1px solid #eee;
+  }
+  .dropdown button:last-child { border-bottom: none; }
+  .dropdown button:active { background: #eee; }
+  #count { margin-left: auto; font-size: 14px; color: #666; white-space: nowrap; padding-right: 4px; }
 
+  /* ---- 快速符號列 ---- */
   #symbols {
     display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px;
     border-bottom: 1px solid #ddd; -webkit-overflow-scrolling: touch;
@@ -43,62 +58,91 @@
   }
   #symbols button:active { background: #dcdcdc; }
 
-  /* 編輯區：第一列自動變成標題 */
+  /* ---- 編輯區 ---- */
+  .editor-wrap { position: relative; flex: 1; display: flex; min-height: 0; }
   #editor {
-    flex: 1; width: 100%; overflow-y: auto; outline: none;
+    flex: 1; width: 100%; overflow-y: auto; outline: none; position: relative;
     padding: 12px; font-size: 18px; line-height: 1.7; color: #222;
     white-space: pre-wrap; word-wrap: break-word;
-    -webkit-user-modify: read-write-plaintext-only;
   }
-  #editor .title {
-    font-size: 28px; font-weight: 800; line-height: 1.4; margin-bottom: 8px;
-  }
-  #editor { position: relative; }
+  #editor .title { font-size: 28px; font-weight: 800; line-height: 1.4; margin-bottom: 8px; }
   #editor.is-empty::before {
     content: "開始輸入…"; color: #aaa; position: absolute; left: 12px; top: 12px; pointer-events: none;
   }
-  .editor-wrap { position: relative; flex: 1; display: flex; min-height: 0; }
-  .editor-wrap > #editor { flex: 1; }
+
+  /* ---- 底部面板（符號表、版本資訊）---- */
+  #sheetMask {
+    position: fixed; inset: 0; background: rgba(0,0,0,.35);
+    display: none; align-items: flex-end; justify-content: center; z-index: 20;
+  }
+  #sheetMask.show { display: flex; }
+  #sheetPanel {
+    background: #fff; width: 100%; max-height: 75dvh; overflow-y: auto;
+    border-radius: 14px 14px 0 0; padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .sheet-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 17px; font-weight: 700; margin-bottom: 6px;
+  }
+  .sheet-head button {
+    font-size: 15px; padding: 6px 12px; border: 1px solid #bbb;
+    border-radius: 8px; background: #f5f5f5;
+  }
+  .grp-title { font-size: 13px; color: #888; margin: 12px 0 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; }
+  .grid button {
+    height: 46px; font-size: 22px; font-weight: 700; border: 1px solid #ccc;
+    border-radius: 8px; background: #fafafa; color: #111;
+  }
+  .grid button:active { background: #dcdcdc; }
+  .ver-now { font-size: 15px; line-height: 1.8; margin-bottom: 8px; }
+  .log-item { padding: 10px 0; border-bottom: 1px solid #eee; font-size: 15px; line-height: 1.6; }
+  .log-v { font-weight: 700; }
+  .log-d { color: #888; font-size: 13px; margin-left: 6px; }
 
   #toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
     background: rgba(0,0,0,.8); color: #fff; padding: 8px 14px;
     border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s;
-    pointer-events: none; white-space: nowrap;
+    pointer-events: none; white-space: nowrap; z-index: 30;
   }
   #toast.show { opacity: 1; }
-
-  #infoMask {
-    position: fixed; inset: 0; background: rgba(0,0,0,.35);
-    display: none; align-items: center; justify-content: center; z-index: 10;
-  }
-  #infoMask.show { display: flex; }
-  #infoBox {
-    background: #fff; border-radius: 12px; padding: 18px 20px; width: 260px;
-    font-size: 15px; line-height: 1.8; box-shadow: 0 4px 20px rgba(0,0,0,.2);
-  }
-  #infoBox button {
-    margin-top: 10px; width: 100%; font-size: 15px; padding: 8px;
-    border: 1px solid #bbb; border-radius: 8px; background: #f5f5f5;
-  }
 </style>
 </head>
 <body>
 
-<div id="infoMask">
-  <div id="infoBox">
-    <div>ChenTXT</div>
-    <div>版本 1.1.0</div>
-    <div>更新日期 2026-12-21</div>
-    <button id="infoClose" type="button">關閉</button>
+<nav id="menubar">
+  <div class="menu" data-menu="file">
+    <button class="menu-btn" type="button">檔案</button>
+    <div class="dropdown">
+      <button type="button" data-act="open">開啟…</button>
+      <button type="button" data-act="save">儲存…</button>
+    </div>
   </div>
-</div>
-
-<header>
-  <div id="count" style="cursor:pointer">字數 0</div>
-  <button id="openBtn" type="button">開啟</button>
-  <button id="saveBtn" type="button">儲存</button>
-</header>
+  <div class="menu" data-menu="edit">
+    <button class="menu-btn" type="button">編輯</button>
+    <div class="dropdown">
+      <button type="button" data-act="undo">復原</button>
+      <button type="button" data-act="redo">重做</button>
+      <button type="button" data-act="cut">剪下</button>
+      <button type="button" data-act="copy">複製</button>
+      <button type="button" data-act="selectAll">全選</button>
+    </div>
+  </div>
+  <div class="menu" data-menu="sym">
+    <button class="menu-btn" type="button">符號</button>
+    <div class="dropdown">
+      <button type="button" data-act="symbols">常用符號表…</button>
+    </div>
+  </div>
+  <div class="menu" data-menu="help">
+    <button class="menu-btn" type="button">說明</button>
+    <div class="dropdown">
+      <button type="button" data-act="version">版本資訊…</button>
+    </div>
+  </div>
+  <div id="count">字數 0</div>
+</nav>
 
 <div id="symbols"></div>
 
@@ -106,19 +150,38 @@
   <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="false" autocapitalize="off" autocorrect="off"></div>
 </div>
 
+<div id="sheetMask">
+  <div id="sheetPanel">
+    <div class="sheet-head"><span id="sheetTitle"></span><button id="sheetClose" type="button">關閉</button></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
 <input id="fileInput" type="file" accept=".txt,text/plain" hidden>
 <div id="toast"></div>
 
 <script>
 (function () {
+  // ===== 版本資訊：每次更新時，在最前面加一筆，程式只顯示最近三筆 =====
+  const VERSION = '1.2.0';
+  const VERSION_DATE = '2026-12-21';
+  const CHANGELOG = [
+    { v: '1.2.0', d: '2026-12-21', s: '新增上方功能列（檔案、編輯、符號、說明）、完整常用符號表、最近更新紀錄' },
+    { v: '1.1.0', d: '2026-12-21', s: '第一列自動變成大字粗體標題；【】放最前面；支援離線使用與自動更新' },
+    { v: '1.0.0', d: '2026-12-21', s: '第一版：開啟與儲存 .txt、常用符號列、依第一列自動命名、字數統計' }
+  ];
+
   const editor = document.getElementById('editor');
   const countEl = document.getElementById('count');
   const symbolsEl = document.getElementById('symbols');
   const fileInput = document.getElementById('fileInput');
   const toastEl = document.getElementById('toast');
+  const sheetMask = document.getElementById('sheetMask');
+  const sheetTitle = document.getElementById('sheetTitle');
+  const sheetBody = document.getElementById('sheetBody');
 
-  // 【】放最前面
-  const SYMBOLS = [
+  // 快速符號列
+  const QUICK = [
     '【', '】', '「', '」', '『', '』', '《', '》', '〈', '〉',
     '（', '）', '〔', '〕', '［', '］', '｛', '｝',
     '—', '…', '～', '＊', '・', '※',
@@ -126,8 +189,50 @@
     '“', '”', '‘', '’', '■', '●', '◆', '▲'
   ];
 
-  // ---- 符號列 ----
-  SYMBOLS.forEach(function (s) {
+  // 完整符號表（分類）
+  const SYMBOL_GROUPS = [
+    { name: '括號', list: ['「', '」', '『', '』', '《', '》', '〈', '〉', '（', '）', '【', '】', '〔', '〕', '［', '］', '｛', '｝', '(', ')', '[', ']', '{', '}'] },
+    { name: '引號', list: ['“', '”', '‘', '’', '‹', '›', '«', '»', '"', "'"] },
+    { name: '標點', list: ['，', '。', '、', '；', '：', '！', '？', '…', '—', '～', '‧', '·', '・', '﹏', '‥'] },
+    { name: '記號', list: ['＊', '※', '■', '□', '●', '○', '◆', '◇', '▲', '△', '★', '☆', '♦', '♥', '✓', '✕', '→', '←', '↑', '↓', '▶', '◀'] },
+    { name: '數學與單位', list: ['＋', '－', '×', '÷', '＝', '≠', '≈', '≤', '≥', '％', '‰', '°', '＄', '￥', '€', '£', '＃', '＆', '＠', '＼', '／', '｜', '＿', '^', '~'] },
+    { name: '其他', list: ['〃', '〆', '々', '〇', '⋯', '❝', '❞', '§', '¶', '†', '‡', '©', '®', '™'] }
+  ];
+
+  // ===== 小工具 =====
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
+  }
+
+  function openSheet(title, body) {
+    sheetTitle.textContent = title;
+    sheetBody.innerHTML = '';
+    sheetBody.appendChild(body);
+    sheetMask.classList.add('show');
+  }
+  function closeSheet() { sheetMask.classList.remove('show'); }
+  document.getElementById('sheetClose').addEventListener('click', closeSheet);
+  sheetMask.addEventListener('click', function (e) { if (e.target === sheetMask) closeSheet(); });
+
+  // ===== 插入與編輯 =====
+  function insertText(text) {
+    editor.focus();
+    document.execCommand('insertText', false, text);
+    afterChange();
+  }
+
+  function cmd(name) {
+    editor.focus();
+    document.execCommand(name);
+    afterChange();
+  }
+
+  // 快速符號列
+  QUICK.forEach(function (s) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = s;
@@ -136,18 +241,99 @@
     symbolsEl.appendChild(b);
   });
 
-  function insertText(text) {
-    editor.focus();
-    document.execCommand('insertText', false, text);
-    afterChange();
+  // 完整符號表
+  function buildSymbolSheet() {
+    const wrap = document.createElement('div');
+    SYMBOL_GROUPS.forEach(function (g) {
+      const t = document.createElement('div');
+      t.className = 'grp-title';
+      t.textContent = g.name;
+      wrap.appendChild(t);
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+      g.list.forEach(function (s) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = s;
+        b.addEventListener('click', function () { closeSheet(); insertText(s); });
+        grid.appendChild(b);
+      });
+      wrap.appendChild(grid);
+    });
+    return wrap;
   }
 
-  // ---- 結構：每一列都是 div，第一列加上 title 樣式 ----
+  // 版本資訊（只顯示最近三筆）
+  function buildVersionSheet() {
+    const wrap = document.createElement('div');
+    const now = document.createElement('div');
+    now.className = 'ver-now';
+    now.textContent = '目前版本 ' + VERSION + '（' + VERSION_DATE + '）';
+    wrap.appendChild(now);
+
+    const t = document.createElement('div');
+    t.className = 'grp-title';
+    t.textContent = '最近更新';
+    wrap.appendChild(t);
+
+    CHANGELOG.slice(0, 3).forEach(function (item) {
+      const row = document.createElement('div');
+      row.className = 'log-item';
+      const head = document.createElement('span');
+      head.className = 'log-v';
+      head.textContent = item.v;
+      const date = document.createElement('span');
+      date.className = 'log-d';
+      date.textContent = item.d;
+      row.appendChild(head);
+      row.appendChild(date);
+      row.appendChild(document.createElement('br'));
+      row.appendChild(document.createTextNode(item.s));
+      wrap.appendChild(row);
+    });
+    return wrap;
+  }
+
+  // ===== 功能列 =====
+  const menus = document.querySelectorAll('.menu');
+  function closeMenus() { menus.forEach(function (m) { m.classList.remove('open'); }); }
+
+  menus.forEach(function (m) {
+    m.querySelector('.menu-btn').addEventListener('click', function (e) {
+      e.stopPropagation();
+      const willOpen = !m.classList.contains('open');
+      closeMenus();
+      if (willOpen) m.classList.add('open');
+    });
+  });
+  document.addEventListener('click', closeMenus);
+
+  const actions = {
+    open: function () { fileInput.value = ''; fileInput.click(); },
+    save: saveFile,
+    undo: function () { cmd('undo'); },
+    redo: function () { cmd('redo'); },
+    cut: function () { cmd('cut'); },
+    copy: function () { cmd('copy'); },
+    selectAll: function () { cmd('selectAll'); },
+    symbols: function () { openSheet('常用符號表', buildSymbolSheet()); },
+    version: function () { openSheet('版本資訊', buildVersionSheet()); }
+  };
+
+  document.querySelectorAll('.dropdown button').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      closeMenus();
+      const fn = actions[b.dataset.act];
+      if (fn) fn();
+    });
+  });
+
+  // ===== 結構：每一列都是 div，第一列加上 title 樣式 =====
   function ensureLines() {
     if (!editor.firstChild) {
       editor.innerHTML = '<div><br></div>';
     } else if (editor.firstChild.nodeType !== 1 || editor.firstChild.tagName !== 'DIV') {
-      // 游標所在的列還沒有 div 包住，讓瀏覽器幫忙包（會保留游標）
       try {
         editor.focus();
         document.execCommand('formatBlock', false, 'div');
@@ -159,12 +345,11 @@
   }
 
   function getText() {
-    // 每一列換行，保留空行
+    if (!editor.children.length) return editor.textContent;
     const lines = [];
     Array.prototype.forEach.call(editor.children, function (div) {
       lines.push(div.textContent.replace(/\u00A0/g, ' '));
     });
-    if (!editor.children.length) return editor.textContent;
     return lines.join('\n');
   }
 
@@ -197,11 +382,9 @@
     afterChange();
   });
 
-  // ---- 設定文字（開啟檔案用）----
   function setText(text) {
     editor.innerHTML = '';
-    const lines = text.split('\n');
-    lines.forEach(function (line) {
+    text.split('\n').forEach(function (line) {
       const div = document.createElement('div');
       if (line === '') div.appendChild(document.createElement('br'));
       else div.textContent = line.replace(/\r$/, '');
@@ -210,21 +393,7 @@
     afterChange();
   }
 
-  // ---- toast ----
-  let toastTimer = null;
-  function toast(msg) {
-    toastEl.textContent = msg;
-    toastEl.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
-  }
-
-  // ---- 開啟 ----
-  document.getElementById('openBtn').addEventListener('click', function () {
-    fileInput.value = '';
-    fileInput.click();
-  });
-
+  // ===== 開啟 =====
   fileInput.addEventListener('change', async function () {
     const file = fileInput.files && fileInput.files[0];
     if (!file) return;
@@ -234,7 +403,7 @@
       try {
         text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
       } catch (e) {
-        text = new TextDecoder('big5').decode(buf); // 非 UTF-8（如 Big5）的舊檔
+        text = new TextDecoder('big5').decode(buf);
       }
       if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
       setText(text);
@@ -244,7 +413,7 @@
     }
   });
 
-  // ---- 儲存 ----
+  // ===== 儲存 =====
   function pad(n) { return String(n).padStart(2, '0'); }
 
   function makeFileName() {
@@ -254,13 +423,10 @@
     return datePart + '_' + (t || '未命名') + '.txt';
   }
 
-  document.getElementById('saveBtn').addEventListener('click', saveFile);
-
   async function saveFile() {
     const text = getText();
     const name = makeFileName();
 
-    // Android Chrome 等：直接用系統存檔視窗
     if (window.showSaveFilePicker) {
       try {
         const handle = await window.showSaveFilePicker({
@@ -277,7 +443,6 @@
       }
     }
 
-    // iPhone 等：分享選單，可選「儲存到檔案」
     const file = new File([text], name, { type: 'text/plain' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
@@ -288,7 +453,6 @@
       }
     }
 
-    // 備用：直接下載
     const a = document.createElement('a');
     a.href = URL.createObjectURL(file);
     a.download = name;
@@ -299,17 +463,11 @@
     toast('已下載');
   }
 
-  // ---- 版本資訊（點「字數」開啟）----
-  const infoMask = document.getElementById('infoMask');
-  countEl.addEventListener('click', function () { infoMask.classList.add('show'); });
-  document.getElementById('infoClose').addEventListener('click', function () { infoMask.classList.remove('show'); });
-  infoMask.addEventListener('click', function (e) { if (e.target === infoMask) infoMask.classList.remove('show'); });
-
-  // 初始化
+  // ===== 初始化 =====
   ensureLines();
   afterChange();
 
-  // ---- 離線與自動更新（不跳提示）----
+  // 離線與自動更新（不跳提示）
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(function () {});
     let reloaded = false;
