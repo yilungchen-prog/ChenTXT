@@ -231,10 +231,11 @@
 <script>
 (function () {
   // ===== 版本資訊：每次更新時，在最前面加一筆，程式只顯示最近三筆 =====
-  const VERSION = '1.3.2';
+  const VERSION = '1.3.3';
   const VERSION_DATE = '2026-12-21';
   // 注意：每次更新都要改 VERSION，並在 CHANGELOG 最前面加一筆
   const CHANGELOG = [
+    { v: '1.3.3', d: '2026-12-22', s: '提詞器速度每次增減 5，會記住上次設定（預設 25）；錄影模式預設改為錄音' },
     { v: '1.3.2', d: '2026-12-21', s: '提詞器錄影時可看到自己的畫面；錄影模式可切換為「純錄音」' },
     { v: '1.3.1', d: '2026-12-21', s: '提詞器可用手指上下拖曳，或按「↑頁」「↓頁」翻頁，之後會接著自動捲動' },
     { v: '1.3.0', d: '2026-12-21', s: '新增「工具→提詞器」：自動捲動、速度與字級調整；可同時錄影（相機不可用時改錄音）' },
@@ -563,9 +564,10 @@
   const teleSize = document.getElementById('teleSize');
 
   const SIZES = [28, 36, 48];
-  let teleSpeed = 40, sizeIdx = 1, teleY = 0, teleRunning = false, teleLast = 0, teleLastSet = 0;
+  // 速度記住上次設定，沒有紀錄時預設 25
+  let teleSpeed = Number(localStorage.getItem('chentxt-tele-speed')) || 25, sizeIdx = 1, teleY = 0, teleRunning = false, teleLast = 0, teleLastSet = 0;
   // recMode：0 不錄、1 錄影、2 純錄音
-  let recMode = 0, recorder = null, recStream = null, recChunks = [], recMime = '', pendingRec = null;
+  let recMode = 2, recorder = null, recStream = null, recChunks = [], recMime = '', pendingRec = null;
   const REC_LABELS = ['不錄', '錄影', '錄音'];
 
   function openTele() {
@@ -768,13 +770,15 @@
   });
 
   document.getElementById('teleSlow').addEventListener('click', function () {
-    teleSpeed = Math.max(10, teleSpeed - 10);
+    teleSpeed = Math.max(5, teleSpeed - 5);
     teleSpeedVal.textContent = teleSpeed;
+    try { localStorage.setItem('chentxt-tele-speed', teleSpeed); } catch (e) {}
   });
 
   document.getElementById('teleFast').addEventListener('click', function () {
-    teleSpeed = Math.min(200, teleSpeed + 10);
+    teleSpeed = Math.min(200, teleSpeed + 5);
     teleSpeedVal.textContent = teleSpeed;
+    try { localStorage.setItem('chentxt-tele-speed', teleSpeed); } catch (e) {}
   });
 
   teleSize.addEventListener('click', function () {
