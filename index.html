@@ -67,12 +67,35 @@
     pointer-events: none; white-space: nowrap;
   }
   #toast.show { opacity: 1; }
+
+  #infoMask {
+    position: fixed; inset: 0; background: rgba(0,0,0,.35);
+    display: none; align-items: center; justify-content: center; z-index: 10;
+  }
+  #infoMask.show { display: flex; }
+  #infoBox {
+    background: #fff; border-radius: 12px; padding: 18px 20px; width: 260px;
+    font-size: 15px; line-height: 1.8; box-shadow: 0 4px 20px rgba(0,0,0,.2);
+  }
+  #infoBox button {
+    margin-top: 10px; width: 100%; font-size: 15px; padding: 8px;
+    border: 1px solid #bbb; border-radius: 8px; background: #f5f5f5;
+  }
 </style>
 </head>
 <body>
 
+<div id="infoMask">
+  <div id="infoBox">
+    <div>ChenTXT</div>
+    <div>版本 1.1.0</div>
+    <div>更新日期 2026-12-21</div>
+    <button id="infoClose" type="button">關閉</button>
+  </div>
+</div>
+
 <header>
-  <div id="count">字數 0</div>
+  <div id="count" style="cursor:pointer">字數 0</div>
   <button id="openBtn" type="button">開啟</button>
   <button id="saveBtn" type="button">儲存</button>
 </header>
@@ -275,6 +298,12 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     toast('已下載');
   }
+
+  // ---- 版本資訊（點「字數」開啟）----
+  const infoMask = document.getElementById('infoMask');
+  countEl.addEventListener('click', function () { infoMask.classList.add('show'); });
+  document.getElementById('infoClose').addEventListener('click', function () { infoMask.classList.remove('show'); });
+  infoMask.addEventListener('click', function (e) { if (e.target === infoMask) infoMask.classList.remove('show'); });
 
   // 初始化
   ensureLines();
